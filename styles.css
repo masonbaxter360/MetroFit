@@ -202,7 +202,11 @@ body {
 }
 
 .pane.keyboard-open {
-  padding-bottom: 320px;
+  padding-bottom: 360px;
+}
+
+body.keyboard-active .app-bar {
+  display: none !important;
 }
 
 /* CARDS & GLASSMORPHISM */
