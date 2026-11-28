@@ -126,13 +126,51 @@
   };
 
   /* -------------------- //-// ICON & MANIFEST GENERATOR -------------------- */
-  function drawBrandLogoCanvas(size) {
+  // Retained classic //-// icon generator if you want to switch back:
+  function drawClassicBrandLogoCanvas(size) {
     var c = document.createElement('canvas');
     c.width = size;
     c.height = size;
     var ctx = c.getContext('2d');
 
     ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, size, size);
+
+    var s = size / 512;
+    var grad = ctx.createLinearGradient(54 * s, 0, 458 * s, 0);
+    grad.addColorStop(0, '#ff007f');
+    grad.addColorStop(0.5, '#ff3d3d');
+    grad.addColorStop(1, '#ff6a00');
+    ctx.fillStyle = grad;
+
+    function poly(pts) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0] * s, pts[0][1] * s);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * s, pts[i][1] * s);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    poly([[108, 160], [146, 160], [92, 352], [54, 352]]);
+    poly([[176, 160], [214, 160], [160, 352], [122, 352]]);
+    poly([[212, 238], [308, 238], [298, 274], [202, 274]]);
+    poly([[352, 160], [390, 160], [336, 352], [298, 352]]);
+    poly([[420, 160], [458, 160], [404, 352], [366, 352]]);
+
+    return c.toDataURL('image/png');
+  }
+
+  function drawBrandLogoCanvas(size) {
+    var c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    var ctx = c.getContext('2d');
+
+    var bgGrad = ctx.createLinearGradient(0, 0, size * 0.85, size);
+    bgGrad.addColorStop(0, '#232030');
+    bgGrad.addColorStop(0.45, '#111018');
+    bgGrad.addColorStop(1, '#000000');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, size, size);
 
     var s = size / 512;
@@ -396,6 +434,8 @@
   function setActivePane(idx) {
     state.activePane = Math.max(0, Math.min(3, idx));
     document.getElementById('panesTrack').style.transform = 'translateX(-' + (state.activePane * 25) + '%)';
+    var pivot = document.getElementById('pivotStrip');
+    if (pivot && state.activePane === 0) pivot.scrollLeft = 0;
 
     document.querySelectorAll('#pivotStrip .pivot-btn').forEach(function (btn) {
       btn.classList.toggle('active', Number(btn.getAttribute('data-pane')) === state.activePane);
@@ -445,7 +485,6 @@
     if (!exId) return;
     var options = opts || {};
     var focusInput = Boolean(options.focusInput);
-    var behavior = options.behavior || 'auto';
 
     function performScroll() {
       var pane = document.getElementById('pane-0');
@@ -454,26 +493,26 @@
 
       var paneRect = pane.getBoundingClientRect();
       var quickLog = card.querySelector('.quick-log-row');
-      var anchorRect = quickLog ? quickLog.getBoundingClientRect() : card.getBoundingClientRect();
-      var activeEl = document.activeElement;
-      var focusedInCard = activeEl && card.contains(activeEl) && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT');
-      var targetRect = focusedInCard ? activeEl.getBoundingClientRect() : anchorRect;
+      var cardRect = card.getBoundingClientRect();
+      var anchorRect = quickLog ? quickLog.getBoundingClientRect() : cardRect;
 
-      var safeTop = paneRect.top + 16;
-      var safeBottom = paneRect.bottom - 18;
+      var safeTop = paneRect.top + 12;
+      var safeBottom = paneRect.bottom - 16;
       var delta = 0;
 
-      if (targetRect.bottom > safeBottom) {
-        delta = targetRect.bottom - safeBottom + 12;
-      } else if (targetRect.top < safeTop) {
-        delta = targetRect.top - safeTop - 12;
+      if (anchorRect.bottom > safeBottom) {
+        delta = anchorRect.bottom - safeBottom + 14;
       }
 
-      if (delta !== 0) {
-        pane.scrollTo({
-          top: Math.max(0, pane.scrollTop + delta),
-          behavior: behavior
-        });
+      var nextTop = cardRect.top - delta;
+      var cardHeight = cardRect.height;
+      var availHeight = safeBottom - safeTop;
+      if (nextTop < safeTop && cardHeight <= availHeight) {
+        delta = cardRect.top - safeTop;
+      }
+
+      if (Math.abs(delta) > 1) {
+        pane.scrollTop = Math.max(0, pane.scrollTop + delta);
       }
 
       if (focusInput && quickLog) {
@@ -484,7 +523,9 @@
       }
     }
 
+    performScroll();
     requestAnimationFrame(function () {
+      performScroll();
       requestAnimationFrame(performScroll);
     });
   }
