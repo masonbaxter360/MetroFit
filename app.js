@@ -1662,18 +1662,19 @@
 
   /* -------------------- FITNOTES CSV IMPORT / EXPORT -------------------- */
   function exportFitNotesCSV() {
-    var lines = ['Date,Exercise,Category,Weight (lbs),Reps,Distance,Distance Unit,Time,Calories'];
+    var lines = ['Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Calories'];
     Object.keys(state.workouts).sort().forEach(function (d) {
       (state.workouts[d] || []).forEach(function (en) {
         var ex = getExerciseById(en.exerciseId) || { name: en.exerciseId, category: 'Other', type: 'strength' };
         (en.sets || []).forEach(function (s) {
-          var w = ex.type === 'cardio' ? '' : (s.weight || 0);
+          var wLb = ex.type === 'cardio' ? '' : (Math.round((Number(s.weight) || 0) * 100) / 100);
+          var wKg = ex.type === 'cardio' ? '' : (Math.round(((Number(s.weight) || 0) / KG_TO_LB) * 100) / 100);
           var r = ex.type === 'cardio' ? '' : (s.reps || 0);
           var dist = ex.type === 'cardio' ? (s.distance || 0) : '';
           var unit = ex.type === 'cardio' ? 'mi' : '';
           var t = ex.type === 'cardio' ? formatCardioSecondsToClock(s.durationSec) : '';
           var kcal = ex.type === 'cardio' ? (Number(s.calories) || 0) : '';
-          lines.push([d, '"' + ex.name.replace(/"/g, '""') + '"', ex.category, w, r, dist, unit, t, kcal].join(','));
+          lines.push([d, '"' + ex.name.replace(/"/g, '""') + '"', ex.category, wKg, wLb, r, dist, unit, t, kcal].join(','));
         });
       });
     });
@@ -1716,11 +1717,14 @@
       var headerCols = splitCSVLine(text.split(/\r?\n/)[0] || '').map(function (h) {
         return h.trim().toLowerCase();
       });
-      var hasWeightKgAndLbs = headerCols.indexOf('weight (kg)') !== -1 && headerCols.indexOf('weight (lbs)') !== -1;
+      var hasWeightKg = headerCols.indexOf('weight (kg)') !== -1;
+      var hasWeightLbs = headerCols.indexOf('weight (lbs)') !== -1;
+      var hasWeightKgAndLbs = hasWeightKg && hasWeightLbs;
       var idxDate = headerCols.indexOf('date');
       var idxEx = headerCols.indexOf('exercise');
       var idxCat = headerCols.indexOf('category');
-      var idxWeightLb = hasWeightKgAndLbs ? headerCols.indexOf('weight (lbs)') : 3;
+      var idxWeightKg = headerCols.indexOf('weight (kg)');
+      var idxWeightLb = hasWeightLbs ? headerCols.indexOf('weight (lbs)') : (!hasWeightKg ? 3 : -1);
       var idxReps = headerCols.indexOf('reps');
       var idxDist = headerCols.indexOf('distance');
       var idxTime = headerCols.indexOf('time');
@@ -1728,7 +1732,6 @@
       if (idxDate < 0) idxDate = 0;
       if (idxEx < 0) idxEx = 1;
       if (idxCat < 0) idxCat = 2;
-      if (idxWeightLb < 0) idxWeightLb = 3;
       if (idxReps < 0) idxReps = 4;
       if (idxDist < 0) idxDist = 5;
       if (idxTime < 0) idxTime = 7;
@@ -1740,8 +1743,14 @@
         var date = (cols[idxDate] || '').trim();
         var name = (cols[idxEx] || '').trim();
         var cat = (cols[idxCat] || 'Chest').trim();
-        var rawWeightCol = (cols[idxWeightLb] || '').trim();
-        var weight = rawWeightCol === '' ? 0 : (hasWeightKgAndLbs ? (Math.round((parseFloat(rawWeightCol) || 0) * 100) / 100) : convertCSVWeightColumnToLb(rawWeightCol));
+        var rawWeightLbStr = idxWeightLb >= 0 ? (cols[idxWeightLb] || '').trim() : '';
+        var rawWeightKgStr = idxWeightKg >= 0 ? (cols[idxWeightKg] || '').trim() : '';
+        var weight = 0;
+        if (rawWeightLbStr !== '') {
+          weight = Math.round((parseFloat(rawWeightLbStr) || 0) * 100) / 100;
+        } else if (rawWeightKgStr !== '') {
+          weight = Math.round(((parseFloat(rawWeightKgStr) || 0) * KG_TO_LB) * 100) / 100;
+        }
         var reps = parseInt(cols[idxReps], 10) || 0;
         var dist = parseFloat(cols[idxDist]) || 0;
         var timeStr = (cols[idxTime] || '').trim();
@@ -1800,8 +1809,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v22';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=22', './app.js?v=22'];",
+      "const CACHE_NAME = 'gym-bxtr-v23';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=23', './app.js?v=23'];",
       "self.addEventListener('install', e => {",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
       "});",
