@@ -1818,6 +1818,77 @@
     reader.readAsText(file);
   }
 
+  /* -------------------- WORKOUT TIMER MODAL -------------------- */
+  var timerState = {
+    running: false,
+    startTime: 0,
+    elapsedMs: 0,
+    rafId: null
+  };
+
+  function formatTimerClock(ms) {
+    var totalTenths = Math.floor(Math.max(0, ms) / 100);
+    var tenths = totalTenths % 10;
+    var totalSec = Math.floor(totalTenths / 10);
+    var mins = Math.floor(totalSec / 60);
+    var secs = totalSec % 60;
+    return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0') + '.' + tenths;
+  }
+
+  function formatCompactTimerBadge(ms) {
+    var totalSec = Math.floor(Math.max(0, ms) / 1000);
+    var mins = Math.floor(totalSec / 60);
+    var secs = totalSec % 60;
+    return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  }
+
+  function updateTimerUI() {
+    var nowElapsed = timerState.running
+      ? timerState.elapsedMs + (performance.now() - timerState.startTime)
+      : timerState.elapsedMs;
+    var disp = document.getElementById('timerDisplay');
+    if (disp) disp.textContent = formatTimerClock(nowElapsed);
+    var badge = document.getElementById('topTimerBadge');
+    var launchBtn = document.getElementById('openTimerBtn');
+    if (badge && launchBtn) {
+      if (timerState.running || nowElapsed > 0) {
+        badge.textContent = formatCompactTimerBadge(nowElapsed);
+      } else {
+        badge.textContent = 'TIMER';
+      }
+      launchBtn.classList.toggle('running', timerState.running);
+    }
+    if (timerState.running) {
+      timerState.rafId = requestAnimationFrame(updateTimerUI);
+    }
+  }
+
+  function startWorkoutTimer() {
+    if (timerState.running) return;
+    window.triggerHaptic('medium');
+    timerState.running = true;
+    timerState.startTime = performance.now();
+    updateTimerUI();
+  }
+
+  function pauseWorkoutTimer() {
+    if (!timerState.running) return;
+    window.triggerHaptic('light');
+    timerState.elapsedMs += performance.now() - timerState.startTime;
+    timerState.running = false;
+    if (timerState.rafId) cancelAnimationFrame(timerState.rafId);
+    updateTimerUI();
+  }
+
+  function resetWorkoutTimer() {
+    window.triggerHaptic('heavy');
+    timerState.running = false;
+    timerState.elapsedMs = 0;
+    timerState.startTime = 0;
+    if (timerState.rafId) cancelAnimationFrame(timerState.rafId);
+    updateTimerUI();
+  }
+
   /* -------------------- CONFIRM MODAL & OFFLINE SW -------------------- */
   var confirmCallback = null;
   function openConfirm(title, msg, onOk) {
@@ -1842,8 +1913,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v25';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=25', './app.js?v=25'];",
+      "const CACHE_NAME = 'gym-bxtr-v26';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=26', './app.js?v=26'];",
       "self.addEventListener('install', e => {",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
       "});",
@@ -2103,6 +2174,23 @@
       saveDB();
       setActivePane(0);
     });
+
+    document.getElementById('openTimerBtn').addEventListener('click', function () {
+      window.triggerHaptic('light');
+      updateTimerUI();
+      document.getElementById('timerModal').classList.remove('hidden');
+    });
+    document.getElementById('closeTimerBtn').addEventListener('click', function () {
+      document.getElementById('timerModal').classList.add('hidden');
+    });
+    document.getElementById('timerModal').addEventListener('click', function (e) {
+      if (e.target === e.currentTarget) {
+        document.getElementById('timerModal').classList.add('hidden');
+      }
+    });
+    document.getElementById('timerStartBtn').addEventListener('click', startWorkoutTimer);
+    document.getElementById('timerPauseBtn').addEventListener('click', pauseWorkoutTimer);
+    document.getElementById('timerResetBtn').addEventListener('click', resetWorkoutTimer);
 
     document.getElementById('confirmCancelBtn').addEventListener('click', function () {
       document.getElementById('confirmModal').classList.add('hidden');

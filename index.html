@@ -11,7 +11,7 @@
   <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
   <link id="faviconIcon" rel="icon" type="image/png" href="" />
   <link id="manifestLink" rel="manifest" href="" />
-  <link rel="stylesheet" href="./styles.css?v=25" />
+  <link rel="stylesheet" href="./styles.css?v=26" />
 </head>
 <body>
   <div class="app-shell">
@@ -22,6 +22,13 @@
         <span class="brand-tile"></span>
         <span>GYM // BXTR</span>
         <span id="offlineBadge" class="offline-badge">OFFLINE</span>
+        <button type="button" id="openTimerBtn" class="timer-launch-btn" aria-label="Open Timer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+            <circle cx="12" cy="13" r="8" />
+            <path d="M12 9v4l2.5 2.5M9 2h6" />
+          </svg>
+          <span id="topTimerBadge">TIMER</span>
+        </button>
       </div>
       <nav class="pivot-strip" id="pivotStrip" aria-label="Primary Views">
         <button type="button" class="pivot-btn active" data-pane="0">workout</button>
@@ -301,6 +308,25 @@
     </div>
   </div>
 
+  <!-- TIMER MODAL -->
+  <div id="timerModal" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="overlay-sheet modal-compact">
+      <div class="detail-top">
+        <div>
+          <div class="card-kicker">STOPWATCH</div>
+          <h2 class="detail-title">Workout Timer</h2>
+        </div>
+        <button type="button" id="closeTimerBtn" class="close-x" aria-label="Close">✕</button>
+      </div>
+      <div id="timerDisplay" class="timer-display">00:00.0</div>
+      <div class="timer-btn-row">
+        <button type="button" id="timerStartBtn" class="metro-btn-accent">START</button>
+        <button type="button" id="timerPauseBtn" class="metro-btn-outline">PAUSE</button>
+        <button type="button" id="timerResetBtn" class="delete-ex-btn">RESET</button>
+      </div>
+    </div>
+  </div>
+
   <!-- CONFIRM MODAL -->
   <div id="confirmModal" class="overlay hidden" role="dialog" aria-modal="true">
     <div class="overlay-sheet modal-compact">
@@ -313,6 +339,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=25" defer></script>
+  <script src="./app.js?v=26" defer></script>
 </body>
 </html>

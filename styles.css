@@ -47,7 +47,7 @@ body {
   height: 100dvh;
   max-width: 640px;
   margin: 0 auto;
-  padding-top: env(safe-area-inset-top);
+  padding-top: calc(env(safe-area-inset-top) + 10px);
   overflow: hidden;
 }
 
@@ -65,7 +65,7 @@ body {
 
 /* METRO HEADER & PIVOT */
 .metro-header {
-  padding: 10px 16px 4px;
+  padding: 12px 16px 4px;
   flex-shrink: 0;
 }
 
@@ -77,6 +77,51 @@ body {
   font-weight: 700;
   letter-spacing: 0.14em;
   color: var(--muted);
+}
+
+.timer-launch-btn {
+  margin-left: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.timer-launch-btn.running {
+  background: var(--accent-grad);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.timer-launch-btn svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.timer-display {
+  font-size: 56px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding: 20px 0 22px;
+  color: #ffffff;
+}
+
+.timer-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 
 .brand-tile {
