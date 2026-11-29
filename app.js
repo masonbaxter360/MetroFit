@@ -630,9 +630,9 @@
             '<span class="set-val">' + (s.reps || 0) + '<span class="set-unit">REPS</span></span>';
 
         return '<div class="set-row-wrap" data-set-idx="' + idx + '">' +
+          '<div class="set-drag-drawer"><span class="drag-grip" role="button" aria-label="Hold and drag to reorder">⋮⋮</span></div>' +
           '<div class="set-swipe-bg">DELETE</div>' +
           '<div class="set-row">' +
-            '<span class="drag-grip" aria-label="Drag to reorder">⋮⋮</span>' +
             '<span class="set-num">' + (idx + 1) + '</span>' +
             metricsHtml +
           '</div>' +
@@ -733,14 +733,25 @@
   function bindSetRowGestures(container, dateISO, exId, onUpdate) {
     if (!container) return;
     var wraps = Array.prototype.slice.call(container.querySelectorAll('.set-row-wrap'));
+    var DRAG_DRAWER_W = 68;
+
+    function closeAllDrawers(exceptWrap) {
+      wraps.forEach(function (w) {
+        if (w !== exceptWrap) {
+          w.classList.remove('drag-revealed', 'swiping-right', 'swiping-left');
+          var r = w.querySelector('.set-row');
+          if (r) r.style.transform = 'translateX(0)';
+        }
+      });
+    }
 
     wraps.forEach(function (wrap, idx) {
       var row = wrap.querySelector('.set-row');
       var grip = wrap.querySelector('.drag-grip');
       var startX = 0;
       var startY = 0;
+      var baseOffset = 0;
       var currentX = 0;
-      var holdTimer = null;
       var isDraggingOrder = false;
       var isSwiping = false;
       var ghost = null;
@@ -748,9 +759,17 @@
 
       wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
+      function setRowOffset(x, animate) {
+        row.style.transition = animate ? 'transform 0.18s ease' : 'none';
+        row.style.transform = 'translateX(' + x + 'px)';
+        wrap.classList.toggle('swiping-right', x > 2);
+        wrap.classList.toggle('swiping-left', x < -2);
+      }
+
       function startOrderDrag(clientY) {
         if (isDraggingOrder) return;
         isDraggingOrder = true;
+        window._setRowSwipeActive = true;
         window.triggerHaptic('heavy');
         var rect = wrap.getBoundingClientRect();
         ghost = document.createElement('div');
@@ -758,7 +777,7 @@
         ghost.style.left = rect.left + 'px';
         ghost.style.top = rect.top + 'px';
         ghost.style.width = rect.width + 'px';
-        ghost.innerHTML = row.innerHTML;
+        ghost.innerHTML = '<span style="color:var(--accent-1);font-weight:700;">⋮⋮</span>' + row.innerHTML;
         document.body.appendChild(ghost);
         wrap.classList.add('dragging-placeholder');
       }
@@ -779,7 +798,8 @@
           ghost.remove();
           ghost = null;
         }
-        wrap.classList.remove('dragging-placeholder');
+        wrap.classList.remove('dragging-placeholder', 'drag-revealed', 'swiping-right', 'swiping-left');
+        setRowOffset(0, true);
         if (isDraggingOrder && targetIdx !== idx) {
           var entry = ensureWorkoutEntry(dateISO, exId);
           var moved = entry.sets.splice(idx, 1)[0];
@@ -788,19 +808,17 @@
           onUpdate();
         }
         isDraggingOrder = false;
+        setTimeout(function () { window._setRowSwipeActive = false; }, 60);
       }
 
       function onStart(clientX, clientY, fromGrip) {
         startX = clientX;
         startY = clientY;
-        currentX = 0;
+        baseOffset = wrap.classList.contains('drag-revealed') ? DRAG_DRAWER_W : 0;
+        currentX = baseOffset;
         isSwiping = false;
-        if (fromGrip) {
+        if (fromGrip && wrap.classList.contains('drag-revealed')) {
           startOrderDrag(clientY);
-        } else {
-          holdTimer = setTimeout(function () {
-            startOrderDrag(clientY);
-          }, 240);
         }
       }
 
@@ -812,18 +830,21 @@
           moveOrderDrag(clientY);
           return;
         }
-        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-          clearTimeout(holdTimer);
-        }
-        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
-          isSwiping = true;
-          currentX = Math.min(0, dx);
-          row.style.transform = 'translateX(' + currentX + 'px)';
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+          if (!isSwiping) {
+            isSwiping = true;
+            window._setRowSwipeActive = true;
+            closeAllDrawers(wrap);
+          }
+          if (e && e.cancelable) e.preventDefault();
+          var nextX = baseOffset + dx;
+          if (nextX > DRAG_DRAWER_W + 18) nextX = DRAG_DRAWER_W + 18;
+          currentX = nextX;
+          setRowOffset(currentX, false);
         }
       }
 
       function onEnd() {
-        clearTimeout(holdTimer);
         if (isDraggingOrder) {
           finishOrderDrag();
           return;
@@ -835,16 +856,26 @@
             entry.sets.splice(idx, 1);
             saveDB();
             onUpdate();
+          } else if (currentX >= 38) {
+            window.triggerHaptic('light');
+            wrap.classList.add('drag-revealed');
+            setRowOffset(DRAG_DRAWER_W, true);
           } else {
-            row.style.transform = 'translateX(0)';
+            wrap.classList.remove('drag-revealed');
+            setRowOffset(0, true);
           }
           isSwiping = false;
+          setTimeout(function () { window._setRowSwipeActive = false; }, 60);
+        } else if (wrap.classList.contains('drag-revealed')) {
+          wrap.classList.remove('drag-revealed');
+          setRowOffset(0, true);
         }
       }
 
       wrap.addEventListener('touchstart', function (e) {
         var t = e.touches[0];
-        onStart(t.clientX, t.clientY, e.target === grip);
+        var isGrip = grip && (e.target === grip || grip.contains(e.target));
+        onStart(t.clientX, t.clientY, isGrip);
       }, { passive: true });
 
       wrap.addEventListener('touchmove', function (e) {
@@ -856,7 +887,8 @@
 
       wrap.addEventListener('mousedown', function (e) {
         if (e.button !== 0) return;
-        onStart(e.clientX, e.clientY, e.target === grip);
+        var isGrip = grip && (e.target === grip || grip.contains(e.target));
+        onStart(e.clientX, e.clientY, isGrip);
         function mm(ev) { onMove(ev.clientX, ev.clientY, ev); }
         function mu() {
           window.removeEventListener('mousemove', mm);
@@ -1389,8 +1421,9 @@
           : '<span class="set-val">' + formatWeightForDisplay(s.weight) + '<span class="set-unit">' + getWeightUnitLabel() + '</span></span>' +
             '<span class="set-val">' + (s.reps || 0) + '<span class="set-unit">REPS</span></span>';
         return '<div class="set-row-wrap" data-set-idx="' + idx + '">' +
+          '<div class="set-drag-drawer"><span class="drag-grip" role="button" aria-label="Hold and drag to reorder">⋮⋮</span></div>' +
           '<div class="set-swipe-bg">DELETE</div>' +
-          '<div class="set-row"><span class="drag-grip">⋮⋮</span><span class="set-num">' + (idx + 1) + '</span>' + m + '</div>' +
+          '<div class="set-row"><span class="set-num">' + (idx + 1) + '</span>' + m + '</div>' +
         '</div>';
       }).join('');
 
@@ -1809,8 +1842,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v24';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=24', './app.js?v=24'];",
+      "const CACHE_NAME = 'gym-bxtr-v25';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=25', './app.js?v=25'];",
       "self.addEventListener('install', e => {",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
       "});",
@@ -1872,6 +1905,7 @@
       sy = e.touches[0].clientY;
     }, { passive: true });
     vp.addEventListener('touchend', function (e) {
+      if (window._setRowSwipeActive) return;
       var dx = e.changedTouches[0].clientX - sx;
       var dy = e.changedTouches[0].clientY - sy;
       if (Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.4) {

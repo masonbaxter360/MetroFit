@@ -355,6 +355,34 @@ html[data-theme="glass"] .overlay-sheet {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.set-row-wrap.swiping-left .set-swipe-bg {
+  opacity: 1;
+}
+
+.set-drag-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 68px;
+  background: linear-gradient(135deg, rgba(255, 0, 127, 0.22), rgba(255, 106, 0, 0.22));
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.set-row-wrap.swiping-right .set-drag-drawer,
+.set-row-wrap.drag-revealed .set-drag-drawer {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .set-row {
@@ -365,7 +393,7 @@ html[data-theme="glass"] .overlay-sheet {
   align-items: center;
   gap: 12px;
   padding: 11px 6px;
-  transition: transform 0.16s ease;
+  transition: transform 0.18s ease;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -376,12 +404,22 @@ html[data-theme="glass"] .set-row {
 }
 
 .drag-grip {
-  color: var(--muted);
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #ffffff;
   font-size: 14px;
-  letter-spacing: -1px;
-  padding: 4px 6px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   cursor: grab;
   touch-action: none;
+}
+
+.drag-grip:active {
+  cursor: grabbing;
 }
 
 .set-num {
