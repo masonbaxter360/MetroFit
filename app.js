@@ -95,8 +95,8 @@
     },
     detail: {
       exerciseId: null,
-      tab: 'track',
-      metric: 'maxWeight'
+      tab: 'charts',
+      metric: 'volume'
     },
     calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   };
@@ -1319,10 +1319,10 @@
   /* -------------------- EXERCISE DETAIL OVERLAY -------------------- */
   function openExerciseDetail(exId) {
     state.detail.exerciseId = exId;
-    state.detail.tab = 'track';
+    state.detail.tab = 'charts';
     var ex = getExerciseById(exId);
     if (!ex) return;
-    state.detail.metric = ex.type === 'cardio' ? CARDIO_DETAIL_METRICS[0].key : STRENGTH_DETAIL_METRICS[0].key;
+    state.detail.metric = ex.type === 'cardio' ? CARDIO_DETAIL_METRICS[0].key : 'volume';
     document.getElementById('detailCategoryLabel').textContent = ex.category;
     document.getElementById('detailExerciseName').textContent = ex.name;
     document.getElementById('detailOverlay').classList.remove('hidden');
@@ -1809,8 +1809,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v23';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=23', './app.js?v=23'];",
+      "const CACHE_NAME = 'gym-bxtr-v24';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=24', './app.js?v=24'];",
       "self.addEventListener('install', e => {",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
       "});",
