@@ -247,7 +247,13 @@ body {
 }
 
 .pane.keyboard-open {
-  padding-bottom: 360px;
+  padding-bottom: 140px;
+  scroll-padding-bottom: 96px;
+}
+
+.workout-card.kb-focused {
+  border-color: var(--accent-2);
+  border-left-width: 4px;
 }
 
 body.keyboard-active .app-bar {

@@ -481,41 +481,69 @@
   }
 
 
+  function getEffectiveVisibleBottom(pane) {
+    var paneRect = pane.getBoundingClientRect();
+    var bottom = paneRect.bottom - 14;
+    if (window.visualViewport) {
+      var vvBottom = window.visualViewport.offsetTop + window.visualViewport.height - 14;
+      if (vvBottom < bottom) bottom = vvBottom;
+    }
+    return bottom;
+  }
+
+  function ensureElementVisibleInWorkoutPane(el, card) {
+    var pane = document.getElementById('pane-0');
+    if (!pane) return;
+    var target = el || (card ? card.querySelector('.quick-log-row') : null);
+    if (!target) return;
+
+    var paneRect = pane.getBoundingClientRect();
+    var safeTop = Math.max(paneRect.top + 10, (window.visualViewport ? window.visualViewport.offsetTop + 10 : paneRect.top + 10));
+    var safeBottom = getEffectiveVisibleBottom(pane);
+    if (safeBottom <= safeTop + 24) return;
+
+    var rowContainer = target.closest ? (target.closest('.quick-log-row') || target) : target;
+    var rowRect = rowContainer.getBoundingClientRect();
+    var elRect = target.getBoundingClientRect();
+    var focusBottom = Math.max(elRect.bottom, rowRect.bottom);
+    var focusTop = Math.min(elRect.top, rowRect.top);
+
+    var delta = 0;
+    if (focusBottom > safeBottom) {
+      delta = focusBottom - safeBottom + 14;
+    } else if (focusTop < safeTop) {
+      delta = focusTop - safeTop - 10;
+    }
+
+    if (card) {
+      var cardRect = card.getBoundingClientRect();
+      var projectedCardTop = cardRect.top - delta;
+      var cardHeight = cardRect.height;
+      var availHeight = safeBottom - safeTop;
+      if (cardHeight <= availHeight && projectedCardTop < safeTop) {
+        delta = cardRect.top - safeTop - 6;
+      }
+    }
+
+    if (Math.abs(delta) > 1) {
+      pane.scrollTop = Math.max(0, pane.scrollTop + delta);
+    }
+  }
+
   function scrollToExerciseBottom(exId, opts) {
     if (!exId) return;
     var options = opts || {};
     var focusInput = Boolean(options.focusInput);
+    var focusEl = options.focusEl || null;
 
     function performScroll() {
       var pane = document.getElementById('pane-0');
       var card = document.querySelector('#workoutList .workout-card[data-ex-id="' + exId + '"]');
       if (!pane || !card) return;
 
-      var paneRect = pane.getBoundingClientRect();
       var quickLog = card.querySelector('.quick-log-row');
-      var cardRect = card.getBoundingClientRect();
-      var anchorRect = quickLog ? quickLog.getBoundingClientRect() : cardRect;
-
-      var safeTop = paneRect.top + 8;
-      var safeBottom = paneRect.bottom - 12;
-      var delta = 0;
-
-      if (anchorRect.bottom > safeBottom) {
-        delta = anchorRect.bottom - safeBottom + 16;
-      } else if (cardRect.top < safeTop) {
-        delta = cardRect.top - safeTop - 8;
-      }
-
-      var nextTop = cardRect.top - delta;
-      var cardHeight = cardRect.height;
-      var availHeight = safeBottom - safeTop;
-      if (nextTop < safeTop && cardHeight <= availHeight) {
-        delta = cardRect.top - safeTop - 4;
-      }
-
-      if (Math.abs(delta) > 1) {
-        pane.scrollTop = Math.max(0, pane.scrollTop + delta);
-      }
+      var anchor = focusEl || quickLog || card;
+      ensureElementVisibleInWorkoutPane(anchor, card);
 
       if (focusInput && quickLog) {
         var firstInp = quickLog.querySelector('input');
@@ -532,6 +560,12 @@
     });
   }
 
+  function clearFocusedCardHighlight() {
+    document.querySelectorAll('#workoutList .workout-card.kb-focused').forEach(function (c) {
+      c.classList.remove('kb-focused');
+    });
+  }
+
   function keepFocusedWorkoutInputVisible(targetEl) {
     if (!targetEl || !targetEl.closest) return;
     var pane = document.getElementById('pane-0');
@@ -540,24 +574,29 @@
     var exId = card.getAttribute('data-ex-id');
     if (!exId) return;
 
+    clearFocusedCardHighlight();
+    card.classList.add('kb-focused');
     document.body.classList.add('keyboard-active');
     if (pane) pane.classList.add('keyboard-open');
     if (window.scrollY !== 0 || window.scrollX !== 0) {
       window.scrollTo(0, 0);
     }
     syncViewportHeight();
-    scrollToExerciseBottom(exId);
+    ensureElementVisibleInWorkoutPane(targetEl, card);
 
-    [50, 140, 260, 400, 580].forEach(function (delay) {
+    [40, 120, 240, 380, 560, 780].forEach(function (delay) {
       setTimeout(function () {
-        if (!document.activeElement || !card.contains(document.activeElement)) return;
+        var active = document.activeElement;
+        var inCard = active && card.contains(active);
+        var checkEl = inCard ? active : targetEl;
+        if (!inCard && document.activeElement && document.activeElement.tagName === 'INPUT') return;
         document.body.classList.add('keyboard-active');
         if (pane) pane.classList.add('keyboard-open');
         if (window.scrollY !== 0 || window.scrollX !== 0) {
           window.scrollTo(0, 0);
         }
         syncViewportHeight();
-        scrollToExerciseBottom(exId);
+        ensureElementVisibleInWorkoutPane(checkEl, card);
       }, delay);
     });
   }
@@ -1913,8 +1952,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v26';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=26', './app.js?v=26'];",
+      "const CACHE_NAME = 'gym-bxtr-v27';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=27', './app.js?v=27'];",
       "self.addEventListener('install', e => {",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
       "});",
@@ -2240,8 +2279,7 @@
       var activeEl = document.activeElement;
       if (activeEl && activeEl.closest && activeEl.closest('#workoutList .workout-card')) {
         var card = activeEl.closest('#workoutList .workout-card');
-        var exId = card && card.getAttribute('data-ex-id');
-        if (exId) scrollToExerciseBottom(exId);
+        ensureElementVisibleInWorkoutPane(activeEl, card);
       }
     }
     if (window.visualViewport) {
@@ -2249,10 +2287,17 @@
       window.visualViewport.addEventListener('scroll', handleViewportChange);
     }
     document.addEventListener('touchstart', function (e) {
-      if (e.target && e.target.closest && e.target.closest('#workoutList .quick-log-row input')) {
-        keepFocusedWorkoutInputVisible(e.target);
+      var inp = e.target && e.target.closest ? e.target.closest('#workoutList input') : null;
+      if (inp) {
+        keepFocusedWorkoutInputVisible(inp);
       }
     }, { passive: true });
+    document.addEventListener('click', function (e) {
+      var inp = e.target && e.target.closest ? e.target.closest('#workoutList input') : null;
+      if (inp) {
+        keepFocusedWorkoutInputVisible(inp);
+      }
+    });
     document.addEventListener('focusin', function (e) {
       keepFocusedWorkoutInputVisible(e.target);
     });
@@ -2261,6 +2306,7 @@
         var activeEl = document.activeElement;
         var stillInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT' || activeEl.tagName === 'TEXTAREA');
         if (!stillInput) {
+          clearFocusedCardHighlight();
           document.body.classList.remove('keyboard-active');
           var pane0 = document.getElementById('pane-0');
           if (pane0) pane0.classList.remove('keyboard-open');
@@ -2271,7 +2317,7 @@
           }
           if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
         }
-      }, 120);
+      }, 140);
     });
     initBrandAssets();
     initEvents();
