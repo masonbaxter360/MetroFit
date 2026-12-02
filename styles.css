@@ -247,8 +247,8 @@ body {
 }
 
 .pane.keyboard-open {
-  padding-bottom: 140px;
-  scroll-padding-bottom: 96px;
+  padding-bottom: 440px;
+  scroll-padding-bottom: 140px;
 }
 
 .workout-card.kb-focused {
