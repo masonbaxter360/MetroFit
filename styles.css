@@ -541,6 +541,14 @@ html[data-theme="glass"] .set-row {
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 }
 
+.quick-log-row.time-row {
+  grid-template-columns: 1fr auto;
+}
+
+.stepper-grid.single-col {
+  grid-template-columns: 1fr;
+}
+
 .metro-input,
 .metro-select {
   width: 100%;

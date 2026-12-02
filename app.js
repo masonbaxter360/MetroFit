@@ -48,6 +48,7 @@
     { id: 'ex_leg_press', name: 'Leg Press', category: 'Legs', type: 'strength' },
     { id: 'ex_calf', name: 'Seated Calf Extension', category: 'Calves', type: 'strength' },
     { id: 'ex_plank', name: 'Weighted Plank', category: 'Abs', type: 'strength' },
+    { id: 'ex_plank_body', name: 'Plank', category: 'Abs', type: 'time' },
     { id: 'ex_elliptical', name: 'Elliptical Trainer', category: 'Cardio', type: 'cardio' },
     { id: 'ex_treadmill', name: 'Treadmill Run', category: 'Cardio', type: 'cardio' }
   ];
@@ -275,6 +276,19 @@
         if (Array.isArray(data.exercises) && data.exercises.length) state.exercises = data.exercises;
         if (data.workouts && typeof data.workouts === 'object') state.workouts = data.workouts;
       }
+      var hasPlank = false;
+      state.exercises.forEach(function (ex) {
+        if (!ex || !ex.name) return;
+        var lower = String(ex.name).trim().toLowerCase();
+        if (lower === 'plank') {
+          hasPlank = true;
+          ex.type = 'time';
+          if (!ex.category) ex.category = 'Abs';
+        }
+      });
+      if (!hasPlank) {
+        state.exercises.push({ id: 'ex_plank_body', name: 'Plank', category: 'Abs', type: 'time' });
+      }
       applyThemeAndAccent();
     });
   }
@@ -372,6 +386,9 @@
   function getSuggestedStartValues(ex, currentSets) {
     if (currentSets && currentSets.length) {
       var last = currentSets[currentSets.length - 1];
+      if (ex.type === 'time') {
+        return { timeStr: formatCardioSecondsToClock(last.durationSec || 60) };
+      }
       if (ex.type === 'cardio') {
         return {
           timeStr: formatCardioSecondsToClock(last.durationSec || 1200),
@@ -383,6 +400,10 @@
     }
     var prev = getLastSessionForExercise(ex.id, state.selectedDate);
     if (prev && prev.sets.length) {
+      if (ex.type === 'time') {
+        var lastT = prev.sets[prev.sets.length - 1];
+        return { timeStr: formatCardioSecondsToClock(lastT.durationSec || 60) };
+      }
       if (ex.type === 'cardio') {
         var lastC = prev.sets[prev.sets.length - 1];
         return {
@@ -398,6 +419,7 @@
       var startW = isFinite(minW) ? minW + 5 : 45;
       return { weight: formatWeightForDisplay(startW), reps: prev.sets[0].reps || 10 };
     }
+    if (ex.type === 'time') return { timeStr: '01:00' };
     return ex.type === 'cardio' ? { timeStr: '20:00', distance: 1.5, calories: 0 } : { weight: formatWeightForDisplay(45), reps: 10 };
   }
 
@@ -563,7 +585,14 @@
       entries.forEach(function (en) {
         (en.sets || []).forEach(function (s, idx) {
           var key = s.id || (d + '_' + idx);
-          if (ex.type === 'cardio') {
+          if (ex.type === 'time') {
+            var tSec = Number(s.durationSec) || 0;
+            if (hasBaseline && tSec > 0 && tSec > bestSec) {
+              prBySetId[key] = true;
+            }
+            if (tSec > bestSec) bestSec = tSec;
+            if (tSec > 0) hasBaseline = true;
+          } else if (ex.type === 'cardio') {
             var sec = Number(s.durationSec) || 0;
             var dist = Number(s.distance) || 0;
             if (hasBaseline && ((sec > 0 && sec > bestSec) || (dist > 0 && dist > bestDist))) {
@@ -638,7 +667,7 @@
       var prev = getLastSessionForExercise(ex.id, state.selectedDate);
       var prevNote = 'NO PRIOR RECORD';
       if (prev && prev.sets.length) {
-        if (ex.type === 'cardio') {
+        if (ex.type === 'time' || ex.type === 'cardio') {
           var maxSec = Math.max.apply(null, prev.sets.map(function (s) { return s.durationSec || 0; }));
           prevNote = 'PREV MAX: ' + formatCardioSecondsToClock(maxSec);
         } else {
@@ -657,7 +686,9 @@
         var kcalHtml = (Number(s.calories) || 0) > 0
           ? '<span class="set-val">' + (Number(s.calories) || 0) + '<span class="set-unit">KCAL</span></span>'
           : '';
-        var metricsHtml = ex.type === 'cardio'
+        var metricsHtml = ex.type === 'time'
+          ? '<span class="set-val">' + formatCardioSecondsToClock(s.durationSec) + '<span class="set-unit">TIME</span></span>'
+          : ex.type === 'cardio'
           ? '<span class="set-val">' + formatCardioSecondsToClock(s.durationSec) + '<span class="set-unit">TIME</span></span>' +
             '<span class="set-val">' + (s.distance || 0) + '<span class="set-unit">MI</span></span>' +
             kcalHtml
@@ -675,12 +706,16 @@
         '</div>';
       }).join('');
 
-      var inputsHtml = ex.type === 'cardio'
+      var inputsHtml = ex.type === 'time'
+        ? '<input type="text" inputmode="text" class="metro-input ql-time" placeholder="00:00" value="' + startVals.timeStr + '" />'
+        : ex.type === 'cardio'
         ? '<input type="text" inputmode="text" class="metro-input ql-time" placeholder="00:00" value="' + startVals.timeStr + '" />' +
           '<input type="number" step="0.1" inputmode="decimal" class="metro-input ql-dist" placeholder="mi" value="' + startVals.distance + '" />' +
           '<input type="number" step="1" min="0" inputmode="numeric" class="metro-input ql-kcal" placeholder="kcal" value="' + (startVals.calories || '') + '" />'
         : '<input type="number" step="0.5" inputmode="decimal" class="metro-input ql-weight" placeholder="' + getWeightUnitLabel().toLowerCase() + '" value="' + startVals.weight + '" />' +
           '<input type="number" inputmode="numeric" class="metro-input ql-reps" placeholder="reps" value="' + startVals.reps + '" />';
+
+      var rowExtraClass = ex.type === 'time' ? ' time-row' : (ex.type === 'cardio' ? ' cardio-row' : '');
 
       return '<div class="workout-card" data-ex-id="' + ex.id + '">' +
         '<div class="card-head-row">' +
@@ -691,7 +726,7 @@
           '<button type="button" class="delete-ex-btn">DELETE</button>' +
         '</div>' +
         '<div class="sets-list">' + setsHtml + '</div>' +
-        '<div class="quick-log-row' + (ex.type === 'cardio' ? ' cardio-row' : '') + '">' +
+        '<div class="quick-log-row' + rowExtraClass + '">' +
           inputsHtml +
           '<button type="button" class="metro-btn-accent ql-log-btn">LOG</button>' +
         '</div>' +
@@ -746,7 +781,10 @@
       card.querySelector('.ql-log-btn').addEventListener('click', function () {
         window.triggerHaptic('medium');
         var entry = ensureWorkoutEntry(state.selectedDate, exId);
-        if (ex && ex.type === 'cardio') {
+        if (ex && ex.type === 'time') {
+          var tSec = parseCardioTimeToSeconds(card.querySelector('.ql-time').value);
+          entry.sets.push({ id: 's_' + Date.now(), durationSec: tSec });
+        } else if (ex && ex.type === 'cardio') {
           var sec = parseCardioTimeToSeconds(card.querySelector('.ql-time').value);
           var dist = parseFloat(card.querySelector('.ql-dist').value) || 0;
           var kcalEl = card.querySelector('.ql-kcal');
@@ -1395,7 +1433,7 @@
     state.detail.tab = 'charts';
     var ex = getExerciseById(exId);
     if (!ex) return;
-    state.detail.metric = ex.type === 'cardio' ? CARDIO_DETAIL_METRICS[0].key : 'volume';
+    state.detail.metric = (ex.type === 'cardio' || ex.type === 'time') ? CARDIO_DETAIL_METRICS[0].key : 'volume';
     document.getElementById('detailCategoryLabel').textContent = ex.category;
     document.getElementById('detailExerciseName').textContent = ex.name;
     document.getElementById('detailOverlay').classList.remove('hidden');
@@ -1415,7 +1453,16 @@
       var entry = ensureWorkoutEntry(state.selectedDate, ex.id);
       var start = getSuggestedStartValues(ex, entry.sets);
 
-      var controlsHtml = ex.type === 'cardio'
+      var controlsHtml = ex.type === 'time'
+        ? '<div class="stepper-grid single-col">' +
+            '<div class="step-box"><div class="card-kicker">TIME (00:00)</div>' +
+              '<div class="step-controls">' +
+                '<button type="button" class="mini-step-btn" id="detTimeMinus">-</button>' +
+                '<input type="text" inputmode="text" id="detTimeInp" class="metro-input" value="' + start.timeStr + '" />' +
+                '<button type="button" class="mini-step-btn" id="detTimePlus">+</button>' +
+              '</div></div>' +
+          '</div>'
+        : ex.type === 'cardio'
         ? '<div class="stepper-grid">' +
             '<div class="step-box"><div class="card-kicker">TIME (00:00)</div>' +
               '<div class="step-controls">' +
@@ -1458,7 +1505,9 @@
         var detKcalHtml = (Number(s.calories) || 0) > 0
           ? '<span class="set-val">' + (Number(s.calories) || 0) + '<span class="set-unit">KCAL</span></span>'
           : '';
-        var m = ex.type === 'cardio'
+        var m = ex.type === 'time'
+          ? '<span class="set-val">' + formatCardioSecondsToClock(s.durationSec) + '<span class="set-unit">TIME</span></span>'
+          : ex.type === 'cardio'
           ? '<span class="set-val">' + formatCardioSecondsToClock(s.durationSec) + '<span class="set-unit">TIME</span></span>' +
             '<span class="set-val">' + (s.distance || 0) + '<span class="set-unit">MI</span></span>' +
             detKcalHtml
@@ -1475,7 +1524,16 @@
         '<button type="button" id="detLogSetBtn" class="metro-btn-accent" style="width:100%;margin-bottom:14px;">LOG SET</button>' +
         '<div class="sets-list" id="detSetsList">' + setsHtml + '</div>';
 
-      if (ex.type === 'cardio') {
+      if (ex.type === 'time') {
+        var tOnlyInp = document.getElementById('detTimeInp');
+        tOnlyInp.addEventListener('input', function () { tOnlyInp.value = sanitizeCardioTimeInput(tOnlyInp.value); });
+        document.getElementById('detTimeMinus').addEventListener('click', function () {
+          tOnlyInp.value = formatCardioSecondsToClock(Math.max(0, parseCardioTimeToSeconds(tOnlyInp.value) - 15));
+        });
+        document.getElementById('detTimePlus').addEventListener('click', function () {
+          tOnlyInp.value = formatCardioSecondsToClock(parseCardioTimeToSeconds(tOnlyInp.value) + 15);
+        });
+      } else if (ex.type === 'cardio') {
         var tInp = document.getElementById('detTimeInp');
         var dInp = document.getElementById('detDistInp');
         tInp.addEventListener('input', function () { tInp.value = sanitizeCardioTimeInput(tInp.value); });
@@ -1518,7 +1576,12 @@
       document.getElementById('detLogSetBtn').addEventListener('click', function () {
         window.triggerHaptic('medium');
         var en = ensureWorkoutEntry(state.selectedDate, ex.id);
-        if (ex.type === 'cardio') {
+        if (ex.type === 'time') {
+          en.sets.push({
+            id: 's_' + Date.now(),
+            durationSec: parseCardioTimeToSeconds(document.getElementById('detTimeInp').value)
+          });
+        } else if (ex.type === 'cardio') {
           en.sets.push({
             id: 's_' + Date.now(),
             durationSec: parseCardioTimeToSeconds(document.getElementById('detTimeInp').value),
@@ -1566,6 +1629,12 @@
           var setLinesHtml = en.sets.map(function (s, idx) {
             var isHistPR = Boolean(histPrMap[s.id || (d + '_' + idx)]);
             var histPrBadge = isHistPR ? '<span class="pr-badge">PR</span>' : '';
+            if (ex.type === 'time') {
+              return '<div class="hist-set-line">' +
+                '<div class="hist-col-primary"><span class="hist-num">' + formatCardioSecondsToClock(s.durationSec) + '</span> <span class="hist-unit">time</span></div>' +
+                '<div class="hist-col-secondary">' + histPrBadge + '</div>' +
+              '</div>';
+            }
             if (ex.type === 'cardio') {
               var kcalBit = (Number(s.calories) || 0) > 0
                 ? '<span class="hist-col-sub">' + (Number(s.calories) || 0) + ' <span class="hist-unit">kcal</span></span>'
@@ -1604,7 +1673,12 @@
           window.triggerHaptic('medium');
           var destEntry = ensureWorkoutEntry(state.selectedDate, ex.id);
           srcEntry.sets.forEach(function (s) {
-            if (ex.type === 'cardio') {
+            if (ex.type === 'time') {
+              destEntry.sets.push({
+                id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                durationSec: Number(s.durationSec) || 0
+              });
+            } else if (ex.type === 'cardio') {
               destEntry.sets.push({
                 id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 durationSec: Number(s.durationSec) || 0,
@@ -1646,7 +1720,11 @@
           });
         });
       });
-      body.innerHTML = ex.type === 'cardio'
+      body.innerHTML = ex.type === 'time'
+        ? '<div class="summary-tiles single-col">' +
+            '<div class="sum-tile"><div class="sum-val">' + formatCardioSecondsToClock(maxSec) + '</div><div class="sum-lbl">Longest Time</div></div>' +
+          '</div>'
+        : ex.type === 'cardio'
         ? '<div class="summary-tiles">' +
             '<div class="sum-tile"><div class="sum-val">' + formatCardioSecondsToClock(maxSec) + '</div><div class="sum-lbl">Longest Time</div></div>' +
             '<div class="sum-tile"><div class="sum-val">' + maxDist + ' mi</div><div class="sum-lbl">Max Distance</div></div>' +
@@ -1658,7 +1736,7 @@
             '<div class="sum-tile"><div class="sum-val">' + formatWeightForDisplay(max1RM) + ' ' + getWeightUnitLabel().toLowerCase() + '</div><div class="sum-lbl">Est. 1RM</div></div>' +
           '</div>';
     } else if (state.detail.tab === 'charts') {
-      var metrics = ex.type === 'cardio' ? CARDIO_DETAIL_METRICS : STRENGTH_DETAIL_METRICS;
+      var metrics = (ex.type === 'cardio' || ex.type === 'time') ? CARDIO_DETAIL_METRICS : STRENGTH_DETAIL_METRICS;
       var pills = metrics.map(function (m) {
         return '<button type="button" class="pill-btn' + (state.detail.metric === m.key ? ' active' : '') + '" data-dmetric="' + m.key + '">' + m.label + '</button>';
       }).join('');
@@ -1752,12 +1830,13 @@
       (state.workouts[d] || []).forEach(function (en) {
         var ex = getExerciseById(en.exerciseId) || { name: en.exerciseId, category: 'Other', type: 'strength' };
         (en.sets || []).forEach(function (s) {
-          var wLb = ex.type === 'cardio' ? '' : (Math.round((Number(s.weight) || 0) * 100) / 100);
-          var wKg = ex.type === 'cardio' ? '' : (Math.round(((Number(s.weight) || 0) / KG_TO_LB) * 100) / 100);
-          var r = ex.type === 'cardio' ? '' : (s.reps || 0);
+          var isTimedOrCardio = ex.type === 'cardio' || ex.type === 'time';
+          var wLb = isTimedOrCardio ? '' : (Math.round((Number(s.weight) || 0) * 100) / 100);
+          var wKg = isTimedOrCardio ? '' : (Math.round(((Number(s.weight) || 0) / KG_TO_LB) * 100) / 100);
+          var r = isTimedOrCardio ? '' : (s.reps || 0);
           var dist = ex.type === 'cardio' ? (s.distance || 0) : '';
           var unit = ex.type === 'cardio' ? 'mi' : '';
-          var t = ex.type === 'cardio' ? formatCardioSecondsToClock(s.durationSec) : '';
+          var t = isTimedOrCardio ? formatCardioSecondsToClock(s.durationSec) : '';
           var kcal = ex.type === 'cardio' ? (Number(s.calories) || 0) : '';
           lines.push([d, '"' + ex.name.replace(/"/g, '""') + '"', ex.category, wKg, wLb, r, dist, unit, t, kcal].join(','));
         });
@@ -1842,21 +1921,25 @@
         if (!date || !name) return;
 
         var catMatch = CATEGORIES.find(function (c) { return c.toLowerCase() === cat.toLowerCase(); }) || cat || 'Chest';
-        var isCardio = catMatch.toLowerCase() === 'cardio' || (Boolean(timeStr || dist || kcal) && !weight && !reps);
+        var isPlankExact = name.toLowerCase() === 'plank';
+        var isCardio = !isPlankExact && (catMatch.toLowerCase() === 'cardio' || (Boolean(timeStr || dist || kcal) && !weight && !reps));
+        var desiredType = isPlankExact ? 'time' : (isCardio ? 'cardio' : 'strength');
         var ex = state.exercises.find(function (x) { return x.name.toLowerCase() === name.toLowerCase(); });
         if (!ex) {
           ex = {
             id: 'ex_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
-            name: name,
+            name: isPlankExact ? 'Plank' : name,
             category: catMatch,
-            type: isCardio ? 'cardio' : 'strength'
+            type: desiredType
           };
           state.exercises.push(ex);
-        } else if (isCardio && ex.type !== 'cardio') {
-          ex.type = 'cardio';
+        } else if (desiredType !== 'strength' && ex.type !== desiredType) {
+          ex.type = desiredType;
         }
         var en = ensureWorkoutEntry(date, ex.id);
-        if (ex.type === 'cardio') {
+        if (ex.type === 'time') {
+          en.sets.push({ id: 's_' + Math.random().toString(36).slice(2), durationSec: parseCardioTimeToSeconds(timeStr) });
+        } else if (ex.type === 'cardio') {
           en.sets.push({ id: 's_' + Math.random().toString(36).slice(2), durationSec: parseCardioTimeToSeconds(timeStr), distance: dist, calories: kcal });
         } else {
           en.sets.push({ id: 's_' + Math.random().toString(36).slice(2), weight: weight, reps: reps });
@@ -1964,8 +2047,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v30';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=30', './app.js?v=30'];",
+      "const CACHE_NAME = 'gym-bxtr-v31';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=31', './app.js?v=31'];",
       "self.addEventListener('install', e => {",
       "  self.skipWaiting();",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
