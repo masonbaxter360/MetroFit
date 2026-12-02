@@ -126,6 +126,7 @@
   };
 
   /* -------------------- //-// ICON & MANIFEST GENERATOR -------------------- */
+  // Retained classic //-// icon generator if you want to switch back:
   function drawClassicBrandLogoCanvas(size) {
     var c = document.createElement('canvas');
     c.width = size;
@@ -292,6 +293,7 @@
     });
   }
 
+
   /* -------------------- WEIGHT UNIT CONVERSION (LB <-> KG) -------------------- */
   var KG_TO_LB = 2.20462262;
   function getWeightUnitLabel() {
@@ -315,6 +317,7 @@
   function convertCSVWeightColumnToLb(rawWeight) {
     var num = parseFloat(rawWeight);
     if (isNaN(num) || num === 0) return 0;
+    // Detect FitNotes kg-in-lbs-column exports: most rows match kg * 2.20462262 to a 0.5 lb increment
     var asLbFromKg = Math.round(num * KG_TO_LB * 10) / 10;
     var isHalfLb = Math.abs((asLbFromKg * 2) - Math.round(asLbFromKg * 2)) < 0.02;
     return isHalfLb ? asLbFromKg : (Math.round(num * 100) / 100);
@@ -476,6 +479,7 @@
     }
     return entry;
   }
+
 
   function ensureElementVisibleInWorkoutPane(el, card) {
     var pane = document.getElementById('pane-0');
@@ -1699,8 +1703,7 @@
         });
       });
     });
-    var blob = new Blob([lines.join('
-')], { type: 'text/csv;charset=utf-8;' });
+    var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'gym-bxtr-fitnotes-' + toISODate(new Date()) + '.csv';
@@ -1711,8 +1714,7 @@
     var reader = new FileReader();
     reader.onload = function (e) {
       var text = String(e.target.result || '');
-      var rows = text.split(/?
-/).slice(1);
+      var rows = text.split(/\r?\n/).slice(1);
       function splitCSVLine(rowStr) {
         var out = [];
         var cur = '';
@@ -1737,12 +1739,12 @@
         return out;
       }
 
-      var headerCols = splitCSVLine(text.split(/?
-/)[0] || '').map(function (h) {
+      var headerCols = splitCSVLine(text.split(/\r?\n/)[0] || '').map(function (h) {
         return h.trim().toLowerCase();
       });
       var hasWeightKg = headerCols.indexOf('weight (kg)') !== -1;
       var hasWeightLbs = headerCols.indexOf('weight (lbs)') !== -1;
+      var hasWeightKgAndLbs = hasWeightKg && hasWeightLbs;
       var idxDate = headerCols.indexOf('date');
       var idxEx = headerCols.indexOf('exercise');
       var idxCat = headerCols.indexOf('category');
@@ -2214,6 +2216,7 @@
       box.classList.add('visible');
     }
   });
+
 
   function syncViewportHeight() {
     var shell = document.querySelector('.app-shell');
