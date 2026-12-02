@@ -550,6 +550,48 @@
     });
   }
 
+  function getExercisePRMap(ex) {
+    var prBySetId = {};
+    if (!ex) return prBySetId;
+    var dates = Object.keys(state.workouts).sort();
+    var bestW = 0, bestRepsAtMaxW = 0;
+    var bestSec = 0, bestDist = 0;
+    var hasBaseline = false;
+
+    dates.forEach(function (d) {
+      var entries = (state.workouts[d] || []).filter(function (e) { return e.exerciseId === ex.id; });
+      entries.forEach(function (en) {
+        (en.sets || []).forEach(function (s, idx) {
+          var key = s.id || (d + '_' + idx);
+          if (ex.type === 'cardio') {
+            var sec = Number(s.durationSec) || 0;
+            var dist = Number(s.distance) || 0;
+            if (hasBaseline && ((sec > 0 && sec > bestSec) || (dist > 0 && dist > bestDist))) {
+              prBySetId[key] = true;
+            }
+            if (sec > bestSec) bestSec = sec;
+            if (dist > bestDist) bestDist = dist;
+            if (sec > 0 || dist > 0) hasBaseline = true;
+          } else {
+            var w = Number(s.weight) || 0;
+            var r = Number(s.reps) || 0;
+            if (hasBaseline && w > 0 && (w > bestW || (w === bestW && r > bestRepsAtMaxW))) {
+              prBySetId[key] = true;
+            }
+            if (w > bestW) {
+              bestW = w;
+              bestRepsAtMaxW = r;
+            } else if (w === bestW && r > bestRepsAtMaxW) {
+              bestRepsAtMaxW = r;
+            }
+            if (w > 0) hasBaseline = true;
+          }
+        });
+      });
+    });
+    return prBySetId;
+  }
+
   function renderWorkoutPane() {
     updateDateHeader();
     var nextUpBox = document.getElementById('nextUpContainer');
@@ -605,8 +647,13 @@
         }
       }
 
+      var prMap = getExercisePRMap(ex);
+      var cardHasPR = false;
       var startVals = getSuggestedStartValues(ex, entry.sets);
       var setsHtml = entry.sets.map(function (s, idx) {
+        var isPR = Boolean(prMap[s.id || (state.selectedDate + '_' + idx)]);
+        if (isPR) cardHasPR = true;
+        var prBadgeHtml = isPR ? '<span class="pr-badge">PR</span>' : '';
         var kcalHtml = (Number(s.calories) || 0) > 0
           ? '<span class="set-val">' + (Number(s.calories) || 0) + '<span class="set-unit">KCAL</span></span>'
           : '';
@@ -623,6 +670,7 @@
           '<div class="set-row">' +
             '<span class="set-num">' + (idx + 1) + '</span>' +
             metricsHtml +
+            prBadgeHtml +
           '</div>' +
         '</div>';
       }).join('');
@@ -638,7 +686,7 @@
         '<div class="card-head-row">' +
           '<div class="ex-title-tap" style="cursor:pointer;">' +
             '<div class="card-title">' + ex.name + '</div>' +
-            '<div class="card-kicker" style="margin-top:4px;">' + ex.category + ' • ' + prevNote + '</div>' +
+            '<div class="card-kicker" style="margin-top:4px;">' + ex.category + ' • ' + prevNote + (cardHasPR ? ' <span class="pr-badge inline">NEW PR</span>' : '') + '</div>' +
           '</div>' +
           '<button type="button" class="delete-ex-btn">DELETE</button>' +
         '</div>' +
@@ -708,6 +756,11 @@
           var w = parseWeightInputToStoredLb(card.querySelector('.ql-weight').value);
           var r = parseInt(card.querySelector('.ql-reps').value, 10) || 0;
           entry.sets.push({ id: 's_' + Date.now(), weight: w, reps: r });
+        }
+        var newSet = entry.sets[entry.sets.length - 1];
+        var updatedPRMap = ex ? getExercisePRMap(ex) : {};
+        if (newSet && updatedPRMap[newSet.id]) {
+          window.triggerHaptic('heavy');
         }
         saveDB();
         renderWorkoutPane();
@@ -1398,7 +1451,10 @@
               '</div></div>' +
           '</div>';
 
+      var detPrMap = getExercisePRMap(ex);
       var setsHtml = entry.sets.map(function (s, idx) {
+        var isDetPR = Boolean(detPrMap[s.id || (state.selectedDate + '_' + idx)]);
+        var detPrBadge = isDetPR ? '<span class="pr-badge">PR</span>' : '';
         var detKcalHtml = (Number(s.calories) || 0) > 0
           ? '<span class="set-val">' + (Number(s.calories) || 0) + '<span class="set-unit">KCAL</span></span>'
           : '';
@@ -1411,7 +1467,7 @@
         return '<div class="set-row-wrap" data-set-idx="' + idx + '">' +
           '<div class="set-drag-drawer"><span class="drag-grip" role="button" aria-label="Hold and drag to reorder">⋮⋮</span></div>' +
           '<div class="set-swipe-bg">DELETE</div>' +
-          '<div class="set-row"><span class="set-num">' + (idx + 1) + '</span>' + m + '</div>' +
+          '<div class="set-row"><span class="set-num">' + (idx + 1) + '</span>' + m + detPrBadge + '</div>' +
         '</div>';
       }).join('');
 
@@ -1476,6 +1532,11 @@
             reps: parseInt(document.getElementById('detRInp').value, 10) || 0
           });
         }
+        var detNewSet = en.sets[en.sets.length - 1];
+        var detUpdatedPRMap = getExercisePRMap(ex);
+        if (detNewSet && detUpdatedPRMap[detNewSet.id]) {
+          window.triggerHaptic('heavy');
+        }
         saveDB();
         renderExerciseDetail();
         renderWorkoutPane();
@@ -1486,6 +1547,7 @@
         renderWorkoutPane();
       });
     } else if (state.detail.tab === 'history') {
+      var histPrMap = getExercisePRMap(ex);
       var dates = Object.keys(state.workouts).sort().reverse();
       var rows = [];
       var unitLbl = getWeightUnitLabel().toLowerCase();
@@ -1501,21 +1563,23 @@
           }).toUpperCase();
           var isSelectedDay = (d === state.selectedDate);
 
-          var setLinesHtml = en.sets.map(function (s) {
+          var setLinesHtml = en.sets.map(function (s, idx) {
+            var isHistPR = Boolean(histPrMap[s.id || (d + '_' + idx)]);
+            var histPrBadge = isHistPR ? '<span class="pr-badge">PR</span>' : '';
             if (ex.type === 'cardio') {
               var kcalBit = (Number(s.calories) || 0) > 0
                 ? '<span class="hist-col-sub">' + (Number(s.calories) || 0) + ' <span class="hist-unit">kcal</span></span>'
                 : '';
               return '<div class="hist-set-line cardio">' +
                 '<div class="hist-col-primary"><span class="hist-num">' + formatCardioSecondsToClock(s.durationSec) + '</span></div>' +
-                '<div class="hist-col-secondary"><span class="hist-num">' + (s.distance || 0) + '</span> <span class="hist-unit">mi</span></div>' +
+                '<div class="hist-col-secondary"><span class="hist-num">' + (s.distance || 0) + '</span> <span class="hist-unit">mi</span>' + histPrBadge + '</div>' +
                 kcalBit +
               '</div>';
             }
             var wDisp = Number(formatWeightForDisplay(s.weight) || 0).toFixed(1);
             return '<div class="hist-set-line">' +
               '<div class="hist-col-primary"><span class="hist-num">' + wDisp + '</span> <span class="hist-unit">' + unitLbl + '</span></div>' +
-              '<div class="hist-col-secondary"><span class="hist-num">' + (s.reps || 0) + '</span> <span class="hist-unit">reps</span></div>' +
+              '<div class="hist-col-secondary"><span class="hist-num">' + (s.reps || 0) + '</span> <span class="hist-unit">reps</span>' + histPrBadge + '</div>' +
             '</div>';
           }).join('');
 
@@ -1900,8 +1964,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v29';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=29', './app.js?v=29'];",
+      "const CACHE_NAME = 'gym-bxtr-v30';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=30', './app.js?v=30'];",
       "self.addEventListener('install', e => {",
       "  self.skipWaiting();",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
