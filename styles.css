@@ -246,14 +246,30 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
+.panes-track {
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 .pane.keyboard-open {
   padding-bottom: 440px;
   scroll-padding-bottom: 140px;
 }
 
+.workout-card {
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+}
+
 .workout-card.kb-focused {
   border-color: var(--accent-2);
   border-left-width: 4px;
+}
+
+.workout-card .metro-input {
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 
 body.keyboard-active .app-bar {

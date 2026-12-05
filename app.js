@@ -500,6 +500,7 @@
   }
 
   function ensureElementVisibleInWorkoutPane(el, card) {
+    lockRootScrollZero();
     var pane = document.getElementById('pane-0');
     if (!pane) return;
     var target = el || (card ? card.querySelector('.quick-log-row') : null);
@@ -2047,8 +2048,8 @@
 
   function downloadServiceWorkerFile() {
     var swCode = [
-      "const CACHE_NAME = 'gym-bxtr-v31';",
-      "const ASSETS = ['./', './index.html', './styles.css?v=31', './app.js?v=31'];",
+      "const CACHE_NAME = 'gym-bxtr-v32';",
+      "const ASSETS = ['./', './index.html', './styles.css?v=32', './app.js?v=32'];",
       "self.addEventListener('install', e => {",
       "  self.skipWaiting();",
       "  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));",
@@ -2359,12 +2360,32 @@
     }
   });
 
+  function lockRootScrollZero() {
+    try {
+      if (window.scrollX !== 0 || window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    } catch (e) {}
+    try {
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    } catch (e) {}
+  }
+
   function syncViewportHeight() {
     var shell = document.querySelector('.app-shell');
-    if (shell) {
+    if (!shell) return;
+    var activeEl = document.activeElement;
+    var isInputFocused = Boolean(activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT' || activeEl.tagName === 'TEXTAREA'));
+    if (isInputFocused && window.visualViewport && window.visualViewport.height) {
+      var vv = window.visualViewport;
+      shell.style.height = Math.round(vv.height) + 'px';
+      shell.style.transform = 'translate3d(0, ' + Math.round(vv.offsetTop || 0) + 'px, 0)';
+    } else {
       shell.style.height = '';
       shell.style.transform = '';
     }
+    lockRootScrollZero();
   }
 
   var appBooted = false;
@@ -2380,16 +2401,37 @@
   }
 
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', function () {
+    var handleVVChange = function () {
+      syncViewportHeight();
       var activeEl = document.activeElement;
       if (activeEl && activeEl.closest && activeEl.closest('#workoutList .workout-card')) {
         var card = activeEl.closest('#workoutList .workout-card');
         ensureElementVisibleInWorkoutPane(activeEl, card);
       }
-    });
+    };
+    window.visualViewport.addEventListener('resize', handleVVChange);
+    window.visualViewport.addEventListener('scroll', handleVVChange);
   }
 
+  window.addEventListener('scroll', function () {
+    var activeEl = document.activeElement;
+    var isInputFocused = Boolean(activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT' || activeEl.tagName === 'TEXTAREA'));
+    if (isInputFocused) {
+      lockRootScrollZero();
+    }
+  }, { passive: true });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('#workoutList .workout-card')) {
+      lockRootScrollZero();
+      var card = t.closest('#workoutList .workout-card');
+      ensureElementVisibleInWorkoutPane(t, card);
+    }
+  });
+
   document.addEventListener('focusin', function (e) {
+    syncViewportHeight();
     keepFocusedWorkoutInputVisible(e.target);
   });
 
@@ -2402,11 +2444,7 @@
         document.body.classList.remove('keyboard-active');
         var pane0 = document.getElementById('pane-0');
         if (pane0) pane0.classList.remove('keyboard-open');
-        var shell = document.querySelector('.app-shell');
-        if (shell) {
-          shell.style.height = '';
-          shell.style.transform = '';
-        }
+        syncViewportHeight();
       }
     }, 120);
   });
